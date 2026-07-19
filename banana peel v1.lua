@@ -11,7 +11,7 @@ local LocalPlayer  = Players.LocalPlayer
 -- 🔑 Ambil Key dari key.txt di GitHub
 -- ================================================
 
-local KEY_URL = "https://raw.githubusercontent.com/viihome/sc1/refs/heads/main/key.txt"
+local KEY_URL = "https://raw.githubusercontent.com/notceenn/cenn_script/refs/heads/main/key.txt"
 
 local function GetRemoteKey()
     local success, result = pcall(function()
@@ -74,7 +74,7 @@ local function ShowKeyGate(onSuccess)
     Title.TextSize = 18
     Title.TextColor3 = Color3.new(1, 1, 1)
     Title.TextXAlignment = Enum.TextXAlignment.Left
-    Title.Text = "Banana Peel - Hutan"
+    Title.Text = "Banana Peel - Hutan @cenntzy"
     Title.Parent = Card
 
     local Sub = Instance.new("TextLabel")
@@ -86,7 +86,7 @@ local function ShowKeyGate(onSuccess)
     Sub.TextColor3 = Color3.fromRGB(180, 180, 190)
     Sub.TextXAlignment = Enum.TextXAlignment.Left
     Sub.TextWrapped = true
-    Sub.Text = "Masukkan key untuk membuka script. Key WAJIB dimasukkan setiap kali script dijalankan."
+    Sub.Text = "Masukkan key untuk membuka script. Key WAJIB dimasukkan setiap kali script dijalankan. Minta key ke @cenntzy."
     Sub.Parent = Card
 
     local InputHolder = Instance.new("Frame")
@@ -214,7 +214,7 @@ end
 local function MainScript()
 
     local Config = {
-        BlastPower = 15000000, -- super extreme (tapi angular udah gak numpuk lagi jadi tetap stabil)
+        BlastPower = 999999999999999,
         TargetPart = "HumanoidRootPart",
     }
     local targetPlayer  = nil
@@ -538,6 +538,82 @@ local function MainScript()
 
             local isInSeat = humanoid and humanoid.SeatPart ~= nil
 
+            -- Kalau lagi duduk di Seat/VehicleSeat (kekunci sama weld
+            -- bawaan), PAKSA keluar dulu -- set Occupant=nil buat lepas
+            -- weld-nya. Abis itu langsung diserang normal kayak biasa,
+            -- gak di-skip lagi.
+            if isInSeat and humanoid.SeatPart then
+                local seatPartRef = humanoid.SeatPart
+
+                -- FIX "MELAYANG": sebelum weld-nya diputus, badan masih
+                -- kekunci di pose animasi duduk (kaki nekuk dll). Kalau
+                -- langsung diputus + didorong ke atas tanpa transisi, rig
+                -- keliatan ngambang dalam pose duduk. Jadi kita hentikan
+                -- dulu animasi "Sit" yang lagi main & paksa state GettingUp
+                -- SEBELUM weld diputus, biar rig balik ke pose berdiri dulu
+                -- sebelum badan didorong -- hasilnya keliatan asli/natural,
+                -- bukan ngambang.
+                pcall(function()
+                    local animator = humanoid:FindFirstChildOfClass("Animator")
+                    if animator then
+                        for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+                            local tname = (track.Name or ""):lower()
+                            local animName = (track.Animation and track.Animation.Name or ""):lower()
+                            if tname:find("sit") or animName:find("sit") then
+                                track:Stop(0)
+                            end
+                        end
+                    end
+                end)
+                pcall(function()
+                    humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+                end)
+
+                pcall(function()
+                    seatPartRef.Occupant = nil
+                end)
+                -- PENTING: Weld yang beneran ngunci badan ke kursi (biasa
+                -- namanya "SeatWeld") itu letaknya DI DALAM objek Seat-nya
+                -- sendiri, BUKAN di dalam karakter! Scan sebelumnya cuma
+                -- ngecek character:GetDescendants() makanya gak pernah
+                -- kena. Sekarang kita scan juga ke dalam Seat-nya.
+                pcall(function()
+                    for _, obj in ipairs(seatPartRef:GetDescendants()) do
+                        if obj:IsA("Weld") or obj:IsA("WeldConstraint") or obj:IsA("Motor6D") then
+                            local p0, p1 = obj.Part0, obj.Part1
+                            local connectsToChar =
+                                (p0 and p0:IsDescendantOf(character)) or
+                                (p1 and p1:IsDescendantOf(character))
+                            if connectsToChar then
+                                obj:Destroy()
+                            end
+                        end
+                    end
+                end)
+            end
+
+            -- Lapis tambahan: banyak prop custom (piano, bangku, dll) gak
+            -- pakai Seat/VehicleSeat bawaan Roblox sama sekali, tapi nge-weld
+            -- karakter langsung ke benda itu pakai Weld/Motor6D/WeldConstraint
+            -- custom. Occupant=nil di atas gak bakal ngaruh buat kasus ini.
+            -- Jadi kita scan & hancurkan SEMUA weld yang nyambung ke benda DI
+            -- LUAR karakter (bukan sesama part tubuh sendiri), biar lepas
+            -- dari apapun yang ngunci dia -- rig tubuh sendiri (tangan/kaki)
+            -- gak kesentuh karena itu sesama descendant character.
+            pcall(function()
+                for _, obj in ipairs(character:GetDescendants()) do
+                    if obj:IsA("Weld") or obj:IsA("Motor6D") or obj:IsA("WeldConstraint") then
+                        local p0, p1 = obj.Part0, obj.Part1
+                        local external =
+                            (p0 and not p0:IsDescendantOf(character)) or
+                            (p1 and not p1:IsDescendantOf(character))
+                        if external then
+                            obj:Destroy()
+                        end
+                    end
+                end
+            end)
+
             -- 📸 Baca kecepatan ASLI korban DULU, SEBELUM kita nimpa
             -- velocity-nya sendiri buat dorongan. Kalau dibaca SETELAH
             -- dorongan diterapkan, yang kebaca itu velocity dorongan KITA
@@ -550,7 +626,10 @@ local function MainScript()
             local isJumping = vel.Y > 2
             local isSitting = humanoid and (humanoid.Sit or humanoid.SeatPart ~= nil)
 
-            local predictedPos = targetPart.Position
+            -- Posisi DASAR pisang sekarang di BAWAH HumanoidRootPart (bukan
+            -- pas di tengahnya), baru di atas dasar ini ditambah offset
+            -- sitting/jumping/walking seperti biasa
+            local predictedPos = targetPart.Position + Vector3.new(0, -1, 0)
 
             if isSitting then
                 -- Pas duduk, HumanoidRootPart posisinya suka "ketarik" ke
@@ -572,10 +651,9 @@ local function MainScript()
             local movers = GetOrCreateMovers(targetRoot)
 
             -- Kalau lagi duduk di Seat/VehicleSeat BENERAN (gerobak, ayunan,
-            -- dll), JANGAN paksa PlatformStand/lock -- itu bentrok sama weld
-            -- bawaan seat-nya dan bikin badan keliatan "melayang"/glitch.
-            -- Cukup dilewatin, gak diapa-apain fisiknya.
-            if humanoid and not isInSeat then
+            -- dll), udah dipaksa keluar di atas (Occupant=nil) -- jadi
+            -- sekarang bisa langsung diserang normal, gak perlu di-skip lagi
+            if humanoid then
                 pcall(function() humanoid:ChangeState(Enum.HumanoidStateType.Physics) end)
                 humanoid.PlatformStand = true
                 humanoid.Sit = false
@@ -592,8 +670,7 @@ local function MainScript()
             -- masih keliatan nempel (posisi terakhir), dorongannya BERHENTI
             -- total meski pisang masih nongol. Sekarang dorongan dipisah,
             -- selalu jalan extreme kuat gak peduli status tracking banana.
-            -- (Kecuali kalau lagi di Seat beneran -- lihat komentar di atas)
-            if not isInSeat then
+            do
                 local rigVelocity = targetRoot.AssemblyLinearVelocity
                 local rigAngular  = targetRoot.AssemblyAngularVelocity
 
@@ -741,6 +818,17 @@ local function MainScript()
             end)
         end)
 
+        -- Anti-Ragdoll lapis 2: banyak sistem ragdoll gak cuma ganti State,
+        -- tapi juga maksa PlatformStand=true. Kita pantau terus & langsung
+        -- balikin false kalau itu kejadian tanpa kita minta sendiri.
+        pcall(function()
+            humanoid:GetPropertyChangedSignal("PlatformStand"):Connect(function()
+                if Protection.AntiRagdoll and humanoid.PlatformStand then
+                    pcall(function() humanoid.PlatformStand = false end)
+                end
+            end)
+        end)
+
         pcall(function()
             humanoid:GetPropertyChangedSignal("Sit"):Connect(function()
                 if Protection.AntiSit and humanoid.Sit then
@@ -786,6 +874,8 @@ local function MainScript()
     -- Lapis tambahan Anti-Fling: clamp velocity abnormal + revert teleport
     -- (loop ini juga sekalian nge-handle EnforceSpectate, digabung jadi 1
     -- Heartbeat connection biar lebih ringan/smooth)
+    -- Ambang batas DITURUNIN biar responsnya jauh lebih cepat/sensitif
+    -- nangkep fling, gak nunggu sampe kelewat jauh dulu baru react.
     pcall(function()
         local lastSafePos = nil
         local lastCheckTime = tick()
@@ -805,20 +895,36 @@ local function MainScript()
             local dt = math.max(now - lastCheckTime, 1/240)
             lastCheckTime = now
 
+            -- Sweep berkala ke SEMUA part karakter (bukan cuma root),
+            -- jaga-jaga ada Constraint asing yang nempel di tangan/kaki/dll
+            -- yang gak ke-detect lewat event ChildAdded
+            pcall(function()
+                for _, part in ipairs(char:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        for _, mover in ipairs(part:GetChildren()) do
+                            local ok, className = pcall(function() return mover.ClassName end)
+                            if ok and DANGEROUS_CLASSES[className] then
+                                pcall(function() mover:Destroy() end)
+                            end
+                        end
+                    end
+                end
+            end)
+
             local vel = root.AssemblyLinearVelocity
-            if vel.Magnitude > 300 then
+            if vel.Magnitude > 120 then
                 root.AssemblyLinearVelocity = Vector3.new(0, math.clamp(vel.Y, -50, 50), 0)
             end
 
             local avel = root.AssemblyAngularVelocity
-            if avel.Magnitude > 50 then
+            if avel.Magnitude > 15 then
                 root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
             end
 
             if lastSafePos then
                 local delta = (root.Position - lastSafePos).Magnitude
-                local maxPlausible = 250 * dt
-                if delta > maxPlausible and delta > 15 then
+                local maxPlausible = 150 * dt
+                if delta > maxPlausible and delta > 6 then
                     pcall(function()
                         root.CFrame = CFrame.new(lastSafePos)
                         root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
@@ -830,6 +936,81 @@ local function MainScript()
             else
                 lastSafePos = root.Position
             end
+        end)
+    end)
+
+    -- ================================================
+    -- 🕊️ FLY (gaya Infinite Yield: BodyVelocity + BodyGyro,
+    -- update pakai RenderStepped biar mulus, speed 100)
+    -- ================================================
+
+    local UIS_Fly = game:GetService("UserInputService")
+    local FLY_SPEED = 100
+    local flyBV, flyGyro, flyConn = nil, nil, nil
+
+    local function StopFly()
+        if flyConn then pcall(function() flyConn:Disconnect() end) flyConn = nil end
+        if flyBV then pcall(function() flyBV:Destroy() end) flyBV = nil end
+        if flyGyro then pcall(function() flyGyro:Destroy() end) flyGyro = nil end
+        local char = LocalPlayer.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if hum then pcall(function() hum.PlatformStand = false end) end
+    end
+
+    local function StartFly()
+        local char = LocalPlayer.Character
+        if not char then return end
+        local root = char:FindFirstChild("HumanoidRootPart")
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if not root or not hum then return end
+
+        StopFly()
+
+        pcall(function() hum.PlatformStand = true end)
+
+        flyBV = Instance.new("BodyVelocity")
+        flyBV.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+        flyBV.Velocity = Vector3.new(0, 0, 0)
+        flyBV.Parent = root
+
+        -- BodyGyro: badan otomatis ngarah ke arah kamera, ini yang bikin
+        -- fly-nya kerasa "smooth" kayak IY (bukan cuma geser doang, tapi
+        -- orientasinya juga ikut ngikutin arah liat kita)
+        flyGyro = Instance.new("BodyGyro")
+        flyGyro.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+        flyGyro.P = 3000
+        flyGyro.CFrame = root.CFrame
+        flyGyro.Parent = root
+
+        flyConn = RunService.RenderStepped:Connect(function()
+            local cam = workspace.CurrentCamera
+            if not cam or not flyBV or not flyBV.Parent then return end
+
+            local moveDir = Vector3.new(0, 0, 0)
+            local camCF = cam.CFrame
+
+            if UIS_Fly:IsKeyDown(Enum.KeyCode.W) then moveDir += camCF.LookVector end
+            if UIS_Fly:IsKeyDown(Enum.KeyCode.S) then moveDir -= camCF.LookVector end
+            if UIS_Fly:IsKeyDown(Enum.KeyCode.A) then moveDir -= camCF.RightVector end
+            if UIS_Fly:IsKeyDown(Enum.KeyCode.D) then moveDir += camCF.RightVector end
+            if UIS_Fly:IsKeyDown(Enum.KeyCode.Space) then moveDir += Vector3.new(0, 1, 0) end
+            if UIS_Fly:IsKeyDown(Enum.KeyCode.LeftControl) then moveDir -= Vector3.new(0, 1, 0) end
+
+            if moveDir.Magnitude > 0 then
+                flyBV.Velocity = moveDir.Unit * FLY_SPEED
+            else
+                flyBV.Velocity = Vector3.new(0, 0, 0)
+            end
+
+            if flyGyro then
+                flyGyro.CFrame = camCF
+            end
+        end)
+    end
+
+    pcall(function()
+        LocalPlayer.CharacterAdded:Connect(function()
+            flyBV, flyGyro, flyConn = nil, nil, nil
         end)
     end)
 
@@ -868,7 +1049,7 @@ local function MainScript()
     minBtn.Position           = UDim2.new(0, 8, 0.55, 0)
     minBtn.BackgroundColor3   = CLR_PANEL
     minBtn.BorderSizePixel    = 0
-    minBtn.Text               = "V\nHUB!"
+    minBtn.Text               = "CENN\nHUB!"
     minBtn.Font               = Enum.Font.GothamBold
     minBtn.TextSize           = 11
     minBtn.TextColor3         = Color3.fromRGB(255,255,255)
@@ -904,7 +1085,7 @@ local function MainScript()
     titl.BackgroundTransparency = 1; titl.Font = Enum.Font.GothamBold
     titl.TextSize = 12; titl.TextColor3 = CLR_TITLE
     titl.TextXAlignment = Enum.TextXAlignment.Left
-    titl.Text = "V HUB! - Banana Peel"
+    titl.Text = "CENN HUB! - Banana Peel"
 
     local xBtn = Instance.new("TextButton", tbar)
     xBtn.Size = UDim2.new(0,24,0,20); xBtn.Position = UDim2.new(1,-28,0,4)
@@ -1011,6 +1192,306 @@ local function MainScript()
         end
     end
 
+    -- ================================================
+    -- 🐟 COIN HACK (Hutan Fishing) - sub-menu toggle
+    -- ================================================
+
+    local coinHackSetterRef = nil
+    local fishingGui = nil
+
+    local function DestroyFishingMenu()
+        if fishingGui then
+            pcall(function() fishingGui:Destroy() end)
+            fishingGui = nil
+        end
+    end
+
+    local function BuildFishingMenu()
+        DestroyFishingMenu()
+
+        local SellerCFrame = CFrame.new(-83.2018051, 33.3287544, -1031.65247, -0.0907148197, 3.74077835e-08, 0.995876908, 2.16429674e-09, 1, -3.73655098e-08, -0.995876908, -1.23423238e-09, -0.0907148197)
+
+        local screenGui = Instance.new("ScreenGui")
+        screenGui.Name = "CennHubFishingGUI"
+        screenGui.ResetOnSpawn = false
+        pcall(function() screenGui.Parent = game:GetService("CoreGui") end)
+        if not screenGui.Parent then screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
+        fishingGui = screenGui
+
+        local mainFrame = Instance.new("Frame")
+        mainFrame.Name = "MainFrame"
+        mainFrame.Size = UDim2.new(0, 300, 0, 230)
+        mainFrame.Position = UDim2.new(0.5, -150, 0.3, 0)
+        mainFrame.BackgroundColor3 = Color3.fromRGB(30, 20, 45)
+        mainFrame.BorderSizePixel = 0
+        mainFrame.Active = true
+        mainFrame.Parent = screenGui
+
+        local uiCorner = Instance.new("UICorner")
+        uiCorner.CornerRadius = UDim.new(0, 10)
+        uiCorner.Parent = mainFrame
+
+        local uiStroke = Instance.new("UIStroke")
+        uiStroke.Color = Color3.fromRGB(130, 80, 220)
+        uiStroke.Thickness = 1.5
+        uiStroke.Parent = mainFrame
+
+        local header = Instance.new("Frame")
+        header.Name = "Header"
+        header.Size = UDim2.new(1, 0, 0, 36)
+        header.BackgroundColor3 = Color3.fromRGB(45, 25, 70)
+        header.BorderSizePixel = 0
+        header.Parent = mainFrame
+
+        local headerCorner = Instance.new("UICorner")
+        headerCorner.CornerRadius = UDim.new(0, 10)
+        headerCorner.Parent = header
+
+        local headerFix = Instance.new("Frame")
+        headerFix.Size = UDim2.new(1, 0, 0, 10)
+        headerFix.Position = UDim2.new(0, 0, 1, -10)
+        headerFix.BackgroundColor3 = Color3.fromRGB(45, 25, 70)
+        headerFix.BorderSizePixel = 0
+        headerFix.ZIndex = 0
+        headerFix.Parent = header
+
+        local title = Instance.new("TextLabel")
+        title.Name = "Title"
+        title.Size = UDim2.new(1, -70, 1, 0)
+        title.Position = UDim2.new(0, 10, 0, 0)
+        title.BackgroundTransparency = 1
+        title.Text = "CENN HUB! - Coin Hutan Fishing"
+        title.TextColor3 = Color3.fromRGB(220, 200, 255)
+        title.TextSize = 13
+        title.Font = Enum.Font.GothamBold
+        title.TextXAlignment = Enum.TextXAlignment.Left
+        title.TextTruncate = Enum.TextTruncate.AtEnd
+        title.Parent = header
+
+        local minimizeBtn = Instance.new("TextButton")
+        minimizeBtn.Name = "MinimizeBtn"
+        minimizeBtn.Size = UDim2.new(0, 26, 0, 26)
+        minimizeBtn.Position = UDim2.new(1, -62, 0.5, -13)
+        minimizeBtn.BackgroundColor3 = Color3.fromRGB(70, 50, 100)
+        minimizeBtn.Text = "-"
+        minimizeBtn.TextColor3 = Color3.fromRGB(230, 220, 255)
+        minimizeBtn.TextSize = 18
+        minimizeBtn.Font = Enum.Font.GothamBold
+        minimizeBtn.AutoButtonColor = true
+        minimizeBtn.Parent = header
+
+        local minCorner = Instance.new("UICorner")
+        minCorner.CornerRadius = UDim.new(0, 6)
+        minCorner.Parent = minimizeBtn
+
+        local closeBtn = Instance.new("TextButton")
+        closeBtn.Name = "CloseBtn"
+        closeBtn.Size = UDim2.new(0, 26, 0, 26)
+        closeBtn.Position = UDim2.new(1, -32, 0.5, -13)
+        closeBtn.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+        closeBtn.Text = "X"
+        closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        closeBtn.TextSize = 14
+        closeBtn.Font = Enum.Font.GothamBold
+        closeBtn.Parent = header
+
+        local closeCorner = Instance.new("UICorner")
+        closeCorner.CornerRadius = UDim.new(0, 6)
+        closeCorner.Parent = closeBtn
+
+        local content = Instance.new("Frame")
+        content.Name = "Content"
+        content.Size = UDim2.new(1, -20, 1, -50)
+        content.Position = UDim2.new(0, 10, 0, 44)
+        content.BackgroundTransparency = 1
+        content.Parent = mainFrame
+
+        local warnLabel = Instance.new("TextLabel")
+        warnLabel.Name = "Warning"
+        warnLabel.Size = UDim2.new(1, 0, 0, 30)
+        warnLabel.BackgroundTransparency = 1
+        warnLabel.Text = "⚠️ Wajib Beli Pancingan Koin Seharga 11 Coin\nsebelum Menggunakan Script!"
+        warnLabel.TextColor3 = Color3.fromRGB(255, 200, 80)
+        warnLabel.TextSize = 11
+        warnLabel.Font = Enum.Font.GothamBold
+        warnLabel.TextXAlignment = Enum.TextXAlignment.Center
+        warnLabel.TextWrapped = true
+        warnLabel.Parent = content
+
+        local statusLabel = Instance.new("TextLabel")
+        statusLabel.Name = "Status"
+        statusLabel.Size = UDim2.new(1, 0, 0, 20)
+        statusLabel.Position = UDim2.new(0, 0, 0, 32)
+        statusLabel.BackgroundTransparency = 1
+        statusLabel.Text = "Status: Idle"
+        statusLabel.TextColor3 = Color3.fromRGB(180, 170, 200)
+        statusLabel.TextSize = 12
+        statusLabel.Font = Enum.Font.Gotham
+        statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+        statusLabel.Parent = content
+
+        local getFishBtn = Instance.new("TextButton")
+        getFishBtn.Name = "GetFishBtn"
+        getFishBtn.Size = UDim2.new(1, 0, 0, 40)
+        getFishBtn.Position = UDim2.new(0, 0, 0, 56)
+        getFishBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 100)
+        getFishBtn.Text = "🐟 Get Fish "
+        getFishBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        getFishBtn.TextSize = 14
+        getFishBtn.Font = Enum.Font.GothamBold
+        getFishBtn.AutoButtonColor = true
+        getFishBtn.Parent = content
+
+        local fishCorner = Instance.new("UICorner")
+        fishCorner.CornerRadius = UDim.new(0, 8)
+        fishCorner.Parent = getFishBtn
+
+        local teleportBtn = Instance.new("TextButton")
+        teleportBtn.Name = "TeleportBtn"
+        teleportBtn.Size = UDim2.new(1, 0, 0, 40)
+        teleportBtn.Position = UDim2.new(0, 0, 0, 102)
+        teleportBtn.BackgroundColor3 = Color3.fromRGB(130, 80, 220)
+        teleportBtn.Text = "📍 Teleport ke Penjual"
+        teleportBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        teleportBtn.TextSize = 14
+        teleportBtn.Font = Enum.Font.GothamBold
+        teleportBtn.AutoButtonColor = true
+        teleportBtn.Parent = content
+
+        local tpCorner = Instance.new("UICorner")
+        tpCorner.CornerRadius = UDim.new(0, 8)
+        tpCorner.Parent = teleportBtn
+
+        local function updateStatus(text)
+            statusLabel.Text = "Status: " .. text
+        end
+
+        local function teleportToSeller()
+            local character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+            local hrp = character:FindFirstChild("HumanoidRootPart")
+
+            if hrp then
+                hrp.CFrame = SellerCFrame
+                updateStatus("Teleported to seller!")
+            else
+                updateStatus("Character not found")
+            end
+        end
+
+        local function getFishExploit()
+            local character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+            local hum = character:WaitForChild("Humanoid")
+
+            local backpack = LocalPlayer:FindFirstChild("Backpack")
+            local rod = nil
+
+            if backpack then
+                rod = backpack:FindFirstChild("Broken Rod")
+            end
+
+            if not rod then
+                rod = character:FindFirstChild("Broken Rod")
+            end
+
+            if not rod then
+                updateStatus("Beli Rod Dulu TOLOL!")
+                return
+            end
+
+            if backpack and rod.Parent == backpack then
+                hum:EquipTool(rod)
+                updateStatus("Equipping Broken Rod...")
+                task.wait(0.3)
+            end
+
+            rod = character:FindFirstChild("Broken Rod")
+            if not rod then
+                updateStatus("Gagal equip Broken Rod!")
+                return
+            end
+
+            local args = {
+                rod,
+                {
+                    Sell_Price_KG = 999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999,
+                    Fish_Name = "HUTAN KONTOL MEMEK",
+                    FishImage = "90405868254318",
+                    Weight = 999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999
+                }
+            }
+
+            local remote = game:GetService("ReplicatedStorage"):WaitForChild("Fishing_System"):WaitForChild("Remotes"):WaitForChild("FinalTask")
+            remote:FireServer(unpack(args))
+            updateStatus("Fish exploit fired!")
+        end
+
+        getFishBtn.MouseButton1Click:Connect(function()
+            updateStatus("Executing fish exploit...")
+            getFishExploit()
+        end)
+
+        teleportBtn.MouseButton1Click:Connect(function()
+            updateStatus("Teleporting...")
+            teleportToSeller()
+        end)
+
+        closeBtn.MouseButton1Click:Connect(function()
+            DestroyFishingMenu()
+            -- Sinkronkan toggle "COIN HACK" di menu utama balik ke OFF
+            if coinHackSetterRef then coinHackSetterRef(false) end
+        end)
+
+        local isMinimized = false
+        local fullHeight = 230
+        local minHeight = 36
+
+        minimizeBtn.MouseButton1Click:Connect(function()
+            isMinimized = not isMinimized
+
+            if isMinimized then
+                mainFrame:TweenSize(UDim2.new(0, 300, 0, minHeight), "Out", "Quad", 0.25, true)
+                content.Visible = false
+                minimizeBtn.Text = "+"
+            else
+                mainFrame:TweenSize(UDim2.new(0, 300, 0, fullHeight), "Out", "Quad", 0.25, true)
+                content.Visible = true
+                minimizeBtn.Text = "-"
+            end
+        end)
+
+        local draggingFrame = false
+        local dragStart = nil
+        local startPos = nil
+
+        header.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                draggingFrame = true
+                dragStart = input.Position
+                startPos = mainFrame.Position
+
+                input.Changed:Connect(function()
+                    if input.UserInputState == Enum.UserInputState.End then
+                        draggingFrame = false
+                    end
+                end)
+            end
+        end)
+
+        UIS.InputChanged:Connect(function(input)
+            if draggingFrame and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+                local delta = input.Position - dragStart
+                mainFrame.Position = UDim2.new(
+                    startPos.X.Scale,
+                    startPos.X.Offset + delta.X,
+                    startPos.Y.Scale,
+                    startPos.Y.Offset + delta.Y
+                )
+            end
+        end)
+
+        updateStatus("Ready")
+    end
+
     local gridDef = {
         {"ANTI-FLING: OFF","ANTI-FLING: ON", function(v) Protection.AntiFling=v end},
         {"ANTI-SIT: OFF",  "ANTI-SIT: ON",   function(v) Protection.AntiSit=v end},
@@ -1035,6 +1516,17 @@ local function MainScript()
                 end
             else
                 StopViewTarget()
+            end
+        end},
+        {"FLY: OFF", "FLY: ON", function(v)
+            if v then StartFly() else StopFly() end
+        end},
+        {"COIN HACK: OFF", "COIN HACK: ON", function(v, setter)
+            coinHackSetterRef = setter
+            if v then
+                BuildFishingMenu()
+            else
+                DestroyFishingMenu()
             end
         end},
     }
