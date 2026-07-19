@@ -1,222 +1,310 @@
--- Farming Script TURBO SAFE dengan UI
-local player = game.Players.LocalPlayer
-local char = player.Character or player.CharacterAdded:Wait()
-local hrp = char:WaitForChild("HumanoidRootPart")
+-- CENN HUB! - Coin Hutan Fishing
+-- Teleport to Seller Feature + Get Fish Exploit
 
--- KOORDINAT
-local BATU_POS = Vector3.new(315.43634, 59.6017876, -1051.05823)
-local WATERFALL_CFRAME = CFrame.new(
-    -494.550079, 65.4430389, -1504.82898,
-    -0.994482219, -1.40715271e-08, -0.104905352,
-    -1.18635848e-08, 1, -2.16709868e-08,
-    0.104905352, -2.03068566e-08, -0.994482219
-)
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
 
--- STATE
-local farming = false
-local farmThread = nil
-local loopCount = 0
+-- Seller Location CFrame
+local SellerCFrame = CFrame.new(-83.2018051, 33.3287544, -1031.65247, -0.0907148197, 3.74077835e-08, 0.995876908, 2.16429674e-09, 1, -3.73655098e-08, -0.995876908, -1.23423238e-09, -0.0907148197)
 
--- FUNGSI TELEPORT INSTANT
-local function tpBatu()
-    char = player.Character or player.CharacterAdded:Wait()
-    hrp = char:WaitForChild("HumanoidRootPart")
-    hrp.CFrame = CFrame.new(BATU_POS + Vector3.new(0, 3, 0))
+-- Remove existing GUI if any
+if playerGui:FindFirstChild("CennHubGUI") then
+    playerGui.CennHubGUI:Destroy()
 end
 
-local function tpWaterfall()
-    char = player.Character or player.CharacterAdded:Wait()
-    hrp = char:WaitForChild("HumanoidRootPart")
-    hrp.CFrame = WATERFALL_CFRAME
+-- Create GUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "CennHubGUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 300, 0, 230)
+mainFrame.Position = UDim2.new(0.5, -150, 0.3, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(30, 20, 45)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Parent = screenGui
+
+local uiCorner = Instance.new("UICorner")
+uiCorner.CornerRadius = UDim.new(0, 10)
+uiCorner.Parent = mainFrame
+
+local uiStroke = Instance.new("UIStroke")
+uiStroke.Color = Color3.fromRGB(130, 80, 220)
+uiStroke.Thickness = 1.5
+uiStroke.Parent = mainFrame
+
+-- Header
+local header = Instance.new("Frame")
+header.Name = "Header"
+header.Size = UDim2.new(1, 0, 0, 36)
+header.BackgroundColor3 = Color3.fromRGB(45, 25, 70)
+header.BorderSizePixel = 0
+header.Parent = mainFrame
+
+local headerCorner = Instance.new("UICorner")
+headerCorner.CornerRadius = UDim.new(0, 10)
+headerCorner.Parent = header
+
+local headerFix = Instance.new("Frame")
+headerFix.Size = UDim2.new(1, 0, 0, 10)
+headerFix.Position = UDim2.new(0, 0, 1, -10)
+headerFix.BackgroundColor3 = Color3.fromRGB(45, 25, 70)
+headerFix.BorderSizePixel = 0
+headerFix.ZIndex = 0
+headerFix.Parent = header
+
+local title = Instance.new("TextLabel")
+title.Name = "Title"
+title.Size = UDim2.new(1, -70, 1, 0)
+title.Position = UDim2.new(0, 10, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "CENN HUB! - Coin Hutan Fishing"
+title.TextColor3 = Color3.fromRGB(220, 200, 255)
+title.TextSize = 13
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextTruncate = Enum.TextTruncate.AtEnd
+title.Parent = header
+
+-- Minimize Button
+local minimizeBtn = Instance.new("TextButton")
+minimizeBtn.Name = "MinimizeBtn"
+minimizeBtn.Size = UDim2.new(0, 26, 0, 26)
+minimizeBtn.Position = UDim2.new(1, -62, 0.5, -13)
+minimizeBtn.BackgroundColor3 = Color3.fromRGB(70, 50, 100)
+minimizeBtn.Text = "-"
+minimizeBtn.TextColor3 = Color3.fromRGB(230, 220, 255)
+minimizeBtn.TextSize = 18
+minimizeBtn.Font = Enum.Font.GothamBold
+minimizeBtn.AutoButtonColor = true
+minimizeBtn.Parent = header
+
+local minCorner = Instance.new("UICorner")
+minCorner.CornerRadius = UDim.new(0, 6)
+minCorner.Parent = minimizeBtn
+
+-- Close Button
+local closeBtn = Instance.new("TextButton")
+closeBtn.Name = "CloseBtn"
+closeBtn.Size = UDim2.new(0, 26, 0, 26)
+closeBtn.Position = UDim2.new(1, -32, 0.5, -13)
+closeBtn.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.TextSize = 14
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.Parent = header
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 6)
+closeCorner.Parent = closeBtn
+
+-- Content
+local content = Instance.new("Frame")
+content.Name = "Content"
+content.Size = UDim2.new(1, -20, 1, -50)
+content.Position = UDim2.new(0, 10, 0, 44)
+content.BackgroundTransparency = 1
+content.Parent = mainFrame
+
+-- Warning Label
+local warnLabel = Instance.new("TextLabel")
+warnLabel.Name = "Warning"
+warnLabel.Size = UDim2.new(1, 0, 0, 30)
+warnLabel.BackgroundTransparency = 1
+warnLabel.Text = "⚠️ Wajib Beli Pancingan Koin Seharga 11 Coin\nsebelum Menggunakan Script!"
+warnLabel.TextColor3 = Color3.fromRGB(255, 200, 80)
+warnLabel.TextSize = 11
+warnLabel.Font = Enum.Font.GothamBold
+warnLabel.TextXAlignment = Enum.TextXAlignment.Center
+warnLabel.TextWrapped = true
+warnLabel.Parent = content
+
+-- Status Label
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Name = "Status"
+statusLabel.Size = UDim2.new(1, 0, 0, 20)
+statusLabel.Position = UDim2.new(0, 0, 0, 32)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = "Status: Idle"
+statusLabel.TextColor3 = Color3.fromRGB(180, 170, 200)
+statusLabel.TextSize = 12
+statusLabel.Font = Enum.Font.Gotham
+statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.Parent = content
+
+-- Get Fish Button
+local getFishBtn = Instance.new("TextButton")
+getFishBtn.Name = "GetFishBtn"
+getFishBtn.Size = UDim2.new(1, 0, 0, 40)
+getFishBtn.Position = UDim2.new(0, 0, 0, 56)
+getFishBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 100)
+getFishBtn.Text = "🐟 Get Fish "
+getFishBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+getFishBtn.TextSize = 14
+getFishBtn.Font = Enum.Font.GothamBold
+getFishBtn.AutoButtonColor = true
+getFishBtn.Parent = content
+
+local fishCorner = Instance.new("UICorner")
+fishCorner.CornerRadius = UDim.new(0, 8)
+fishCorner.Parent = getFishBtn
+
+-- Teleport to Seller Button
+local teleportBtn = Instance.new("TextButton")
+teleportBtn.Name = "TeleportBtn"
+teleportBtn.Size = UDim2.new(1, 0, 0, 40)
+teleportBtn.Position = UDim2.new(0, 0, 0, 102)
+teleportBtn.BackgroundColor3 = Color3.fromRGB(130, 80, 220)
+teleportBtn.Text = "📍 Teleport ke Penjual"
+teleportBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+teleportBtn.TextSize = 14
+teleportBtn.Font = Enum.Font.GothamBold
+teleportBtn.AutoButtonColor = true
+teleportBtn.Parent = content
+
+local tpCorner = Instance.new("UICorner")
+tpCorner.CornerRadius = UDim.new(0, 8)
+tpCorner.Parent = teleportBtn
+
+-- Functions
+local function updateStatus(text)
+    statusLabel.Text = "Status: " .. text
 end
 
--- TRIGGER SEMUA PROMPT SEKALIGUS
-local function triggerAllPrompts()
-    for _, obj in ipairs(game.Workspace:GetDescendants()) do
-        local prompt = obj:FindFirstChildOfClass("ProximityPrompt")
-        if prompt then
-            pcall(function()
-                local partPos = obj.Parent:IsA("BasePart") and obj.Parent.Position
-                    or (obj:IsA("BasePart") and obj.Position) or nil
-                if partPos and (hrp.Position - partPos).Magnitude < 20 then
-                    fireproximityprompt(prompt)
-                end
-            end)
-        end
-    end
-end
+local function teleportToSeller()
+    local character = player.Character or player.CharacterAdded:Wait()
+    local hrp = character:FindFirstChild("HumanoidRootPart")
 
--- LOOP dengan delay 1.5 detik
-local function farmLoop(loopLabel)
-    while farming do
-        tpBatu()
-        task.wait(1.5)
-        triggerAllPrompts()
-        task.wait(1.5)
-        tpWaterfall()
-        task.wait(1.5)
-        triggerAllPrompts()
-        task.wait(1.5)
-        loopCount += 1
-        loopLabel.Text = "Loop: " .. loopCount
-    end
-end
-
--- ========================
--- UI
--- ========================
-local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "FarmUI"
-ScreenGui.ResetOnSpawn = false
-ScreenGui.Parent = player.PlayerGui
-
-local Frame = Instance.new("Frame")
-Frame.Size = UDim2.new(0, 230, 0, 160)
-Frame.Position = UDim2.new(0.5, -115, 0.05, 0)
-Frame.BackgroundColor3 = Color3.fromRGB(18, 18, 28)
-Frame.BorderSizePixel = 0
-Frame.Active = true
-Frame.Draggable = true
-Frame.Parent = ScreenGui
-Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 10)
-
-local stroke = Instance.new("UIStroke")
-stroke.Color = Color3.fromRGB(80, 80, 160)
-stroke.Thickness = 1.5
-stroke.Parent = Frame
-
-local TitleBar = Instance.new("Frame")
-TitleBar.Size = UDim2.new(1, 0, 0, 32)
-TitleBar.BackgroundColor3 = Color3.fromRGB(35, 35, 60)
-TitleBar.BorderSizePixel = 0
-TitleBar.Parent = Frame
-Instance.new("UICorner", TitleBar).CornerRadius = UDim.new(0, 10)
-
-local Title = Instance.new("TextLabel")
-Title.Text = "🌿 HUTAN COIN BY @OnlyGataa"
-Title.Size = UDim2.new(1, -60, 1, 0)
-Title.Position = UDim2.new(0, 10, 0, 0)
-Title.BackgroundTransparency = 1
-Title.TextColor3 = Color3.fromRGB(180, 180, 255)
-Title.TextSize = 10
-Title.Font = Enum.Font.GothamBold
-Title.TextXAlignment = Enum.TextXAlignment.Left
-Title.Parent = TitleBar
-
-local MinBtn = Instance.new("TextButton")
-MinBtn.Text = "—"
-MinBtn.Size = UDim2.new(0, 26, 0, 22)
-MinBtn.Position = UDim2.new(1, -56, 0, 5)
-MinBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 110)
-MinBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-MinBtn.TextSize = 14
-MinBtn.Font = Enum.Font.GothamBold
-MinBtn.BorderSizePixel = 0
-MinBtn.Parent = TitleBar
-Instance.new("UICorner", MinBtn).CornerRadius = UDim.new(0, 5)
-
-local CloseBtn = Instance.new("TextButton")
-CloseBtn.Text = "✕"
-CloseBtn.Size = UDim2.new(0, 26, 0, 22)
-CloseBtn.Position = UDim2.new(1, -28, 0, 5)
-CloseBtn.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
-CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-CloseBtn.TextSize = 13
-CloseBtn.Font = Enum.Font.GothamBold
-CloseBtn.BorderSizePixel = 0
-CloseBtn.Parent = TitleBar
-Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 5)
-
-local Content = Instance.new("Frame")
-Content.Size = UDim2.new(1, 0, 1, -32)
-Content.Position = UDim2.new(0, 0, 0, 32)
-Content.BackgroundTransparency = 1
-Content.Parent = Frame
-
-local StatusLabel = Instance.new("TextLabel")
-StatusLabel.Text = "Status: OFF"
-StatusLabel.Size = UDim2.new(1, 0, 0, 22)
-StatusLabel.Position = UDim2.new(0, 0, 0, 6)
-StatusLabel.BackgroundTransparency = 1
-StatusLabel.TextColor3 = Color3.fromRGB(160, 160, 160)
-StatusLabel.TextSize = 12
-StatusLabel.Font = Enum.Font.Gotham
-StatusLabel.Parent = Content
-
-local LoopLabel = Instance.new("TextLabel")
-LoopLabel.Text = "Loop: 0"
-LoopLabel.Size = UDim2.new(1, 0, 0, 20)
-LoopLabel.Position = UDim2.new(0, 0, 0, 28)
-LoopLabel.BackgroundTransparency = 1
-LoopLabel.TextColor3 = Color3.fromRGB(100, 200, 255)
-LoopLabel.TextSize = 12
-LoopLabel.Font = Enum.Font.GothamBold
-LoopLabel.Parent = Content
-
-local ToggleBtn = Instance.new("TextButton")
-ToggleBtn.Text = "▶ START"
-ToggleBtn.Size = UDim2.new(0, 180, 0, 40)
-ToggleBtn.Position = UDim2.new(0.5, -90, 0, 55)
-ToggleBtn.BackgroundColor3 = Color3.fromRGB(50, 160, 80)
-ToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-ToggleBtn.TextSize = 13
-ToggleBtn.Font = Enum.Font.GothamBold
-ToggleBtn.BorderSizePixel = 0
-ToggleBtn.Parent = Content
-Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(0, 8)
-
-local ResetBtn = Instance.new("TextButton")
-ResetBtn.Text = "🔄 Reset Counter"
-ResetBtn.Size = UDim2.new(0, 180, 0, 22)
-ResetBtn.Position = UDim2.new(0.5, -90, 0, 102)
-ResetBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
-ResetBtn.TextColor3 = Color3.fromRGB(180, 180, 180)
-ResetBtn.TextSize = 11
-ResetBtn.Font = Enum.Font.Gotham
-ResetBtn.BorderSizePixel = 0
-ResetBtn.Parent = Content
-Instance.new("UICorner", ResetBtn).CornerRadius = UDim.new(0, 6)
-
--- ========================
--- LOGIC
--- ========================
-local minimized = false
-
-MinBtn.MouseButton1Click:Connect(function()
-    minimized = not minimized
-    Content.Visible = not minimized
-    Frame.Size = minimized and UDim2.new(0, 230, 0, 34) or UDim2.new(0, 230, 0, 160)
-    MinBtn.Text = minimized and "□" or "—"
-end)
-
-CloseBtn.MouseButton1Click:Connect(function()
-    farming = false
-    ScreenGui:Destroy()
-end)
-
-ResetBtn.MouseButton1Click:Connect(function()
-    loopCount = 0
-    LoopLabel.Text = "Loop: 0"
-end)
-
-ToggleBtn.MouseButton1Click:Connect(function()
-    farming = not farming
-    if farming then
-        ToggleBtn.Text = "⏹ STOP"
-        ToggleBtn.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
-        StatusLabel.Text = "Status: FARMING ⚡"
-        StatusLabel.TextColor3 = Color3.fromRGB(80, 220, 100)
-        farmThread = task.spawn(function()
-            farmLoop(LoopLabel)
-        end)
+    if hrp then
+        hrp.CFrame = SellerCFrame
+        updateStatus("Teleported to seller!")
     else
-        ToggleBtn.Text = "▶ START"
-        ToggleBtn.BackgroundColor3 = Color3.fromRGB(50, 160, 80)
-        StatusLabel.Text = "Status: OFF"
-        StatusLabel.TextColor3 = Color3.fromRGB(160, 160, 160)
-        if farmThread then
-            task.cancel(farmThread)
-            farmThread = nil
-        end
+        updateStatus("Character not found")
+    end
+end
+
+local function getFishExploit()
+    local character = player.Character or player.CharacterAdded:Wait()
+    local humanoid = character:WaitForChild("Humanoid")
+
+    -- Cari Broken Rod di Backpack
+    local backpack = player:FindFirstChild("Backpack")
+    local rod = nil
+
+    if backpack then
+        rod = backpack:FindFirstChild("Broken Rod")
+    end
+
+    -- Jika tidak ada di Backpack, cek di Character (sudah dipegang)
+    if not rod then
+        rod = character:FindFirstChild("Broken Rod")
+    end
+
+    -- Jika masih tidak ada, coba tunggu sebentar
+    if not rod then
+        updateStatus("Beli Rod Dulu TOLOL!")
+        return
+    end
+
+    -- Equip rod jika ada di Backpack
+    if backpack and rod.Parent == backpack then
+        humanoid:EquipTool(rod)
+        updateStatus("Equipping Broken Rod...")
+        task.wait(0.3)
+    end
+
+    -- Pastikan rod sudah ada di Character setelah equip
+    rod = character:FindFirstChild("Broken Rod")
+    if not rod then
+        updateStatus("Gagal equip Broken Rod!")
+        return
+    end
+
+    local args = {
+        rod,
+        {
+            Sell_Price_KG = 110000,
+            Fish_Name = "HUTAN KONTOL MEMEK",
+            FishImage = "90405868254318",
+            Weight = 110000
+        }
+    }
+
+    local remote = game:GetService("ReplicatedStorage"):WaitForChild("Fishing_System"):WaitForChild("Remotes"):WaitForChild("FinalTask")
+    remote:FireServer(unpack(args))
+    updateStatus("Fish exploit fired!")
+end
+
+-- Button Events
+getFishBtn.MouseButton1Click:Connect(function()
+    updateStatus("Executing fish exploit...")
+    getFishExploit()
+end)
+
+teleportBtn.MouseButton1Click:Connect(function()
+    updateStatus("Teleporting...")
+    teleportToSeller()
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+    screenGui:Destroy()
+end)
+
+-- Minimize functionality
+local isMinimized = false
+local fullHeight = 230
+local minHeight = 36
+
+minimizeBtn.MouseButton1Click:Connect(function()
+    isMinimized = not isMinimized
+
+    if isMinimized then
+        mainFrame:TweenSize(UDim2.new(0, 300, 0, minHeight), "Out", "Quad", 0.25, true)
+        content.Visible = false
+        minimizeBtn.Text = "+"
+    else
+        mainFrame:TweenSize(UDim2.new(0, 300, 0, fullHeight), "Out", "Quad", 0.25, true)
+        content.Visible = true
+        minimizeBtn.Text = "-"
     end
 end)
+
+-- Make frame draggable
+local UserInputService = game:GetService("UserInputService")
+local draggingFrame = false
+local dragStart = nil
+local startPos = nil
+
+header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        draggingFrame = true
+        dragStart = input.Position
+        startPos = mainFrame.Position
+
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                draggingFrame = false
+            end
+        end)
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if draggingFrame and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        mainFrame.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+print("V HUB! - Coin Hutan Fishing loaded.")
+updateStatus("Ready")
