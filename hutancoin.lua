@@ -15,7 +15,7 @@ end
 
 -- Create GUI
 local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "CennHubGUI"
+screenGui.Name = "VHubGUI"
 screenGui.ResetOnSpawn = false
 screenGui.Parent = playerGui
 
@@ -62,7 +62,7 @@ title.Name = "Title"
 title.Size = UDim2.new(1, -70, 1, 0)
 title.Position = UDim2.new(0, 10, 0, 0)
 title.BackgroundTransparency = 1
-title.Text = "CENN HUB! - Coin Hutan Fishing"
+title.Text = "V HUB! - Coin Hutan Fishing"
 title.TextColor3 = Color3.fromRGB(220, 200, 255)
 title.TextSize = 13
 title.Font = Enum.Font.GothamBold
