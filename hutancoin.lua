@@ -15,7 +15,7 @@ end
 
 -- Create GUI
 local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "VHubGUI"
+screenGui.Name = "CennHubGUI"
 screenGui.ResetOnSpawn = false
 screenGui.Parent = playerGui
 
@@ -62,7 +62,7 @@ title.Name = "Title"
 title.Size = UDim2.new(1, -70, 1, 0)
 title.Position = UDim2.new(0, 10, 0, 0)
 title.BackgroundTransparency = 1
-title.Text = "V HUB! - Coin Hutan Fishing"
+title.Text = "CENN HUB! - Coin Hutan Fishing"
 title.TextColor3 = Color3.fromRGB(220, 200, 255)
 title.TextSize = 13
 title.Font = Enum.Font.GothamBold
@@ -228,10 +228,10 @@ local function getFishExploit()
     local args = {
         rod,
         {
-            Sell_Price_KG = 110000,
+            Sell_Price_KG = 999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999,
             Fish_Name = "HUTAN KONTOL MEMEK",
             FishImage = "90405868254318",
-            Weight = 110000
+            Weight = 999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999
         }
     }
 
@@ -306,5 +306,5 @@ UserInputService.InputChanged:Connect(function(input)
     end
 end)
 
-print("V HUB! - Coin Hutan Fishing loaded.")
+print("CENN HUB! - Coin Hutan Fishing loaded.")
 updateStatus("Ready")
